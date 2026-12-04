@@ -1,0 +1,140 @@
+---
+name: agent-board
+description: Coordinate several agent sessions (Claude Code, Codex, Gemini, Cursor, …) working in one repository through a shared Markdown board, with one session in the `primary` role. Use at the start of every session in a repo that has an agent board, before editing shared files, taking IDs, running tests or a build, merging or pushing, when the user says "check the board", renames the session, or makes this session the primary.
+---
+
+# Agent board
+
+Several independent agent sessions work in one repository at once, sharing the checkout and the
+codebase on purpose. One of them holds the **primary** role: it coordinates task ownership,
+non-conflicting changes, merges, pushes, branch cleanup and the board. Everything is recorded on
+one shared Markdown board.
+
+This skill is project-neutral. Installation is in the agent-board repository's `README.md`.
+`scripts/…` and `board-template.md` below are paths in this skill's own folder, wherever it is
+installed (a plugin, `~/.claude/skills/`, or `.claude/skills/` in the project).
+
+## Settings
+
+The project's `CLAUDE.md` / `AGENTS.md` has a section **Agent coordination settings**. Where a
+rule below names a setting, use the project's value; where the project gives none, use the
+default.
+
+| Setting | Default |
+|---|---|
+| Board | `.agents/board.md` in the main checkout (`git rev-parse --git-common-dir`'s parent), gitignored, shared by every worktree |
+| Worktrees | `../<repo>-<issue>` |
+| Busy check before a test run or build | none: rely on the board's Tests column |
+| Issue tracker | none; with one, claim an issue by commenting "taken by <board name>" |
+| Approver of behaviour changes | the user, in the conversation |
+| Primary's session name | `primary-<label>`, the label chosen by the user |
+| Board check interval (primary) | every 10 minutes |
+| Overlap check options | none: `scripts/board-overlaps.py` matches `Trello #N` and `#N`; add `--ref` for ticket IDs and `--ignore` for docs everyone appends to |
+
+If the board file doesn't exist yet, create it from `board-template.md` next to this file.
+
+## Names and the primary
+
+- **Board name:** every session has one, used as its row's key and in Messages. For most sessions
+  it is the session's name.
+- **`primary`** is the board name of whichever session holds the primary role. Its row is keyed
+  `primary`, and anything addressed to the coordinator, in Messages or on rows, says `primary`,
+  never a session name. The role can move between sessions; the key stays `primary`.
+- **Session name:** session names are shared across every project on the machine, so the primary's
+  session is named `primary-<label>`, where `<label>` is any short word that tells this project
+  apart (`primary-spot`, `primary-banking`). The project's settings give the label; with none, the
+  user picks one. Its row records that session name, so Claude sessions know where to send a
+  direct message. Other agents use Messages.
+
+## Rules
+
+- **Session identity:** each conversation is a separate session, even when sessions use the same
+  tool, account, directory or branch. Use this conversation's user-provided `/rename` name or
+  exposed session metadata. Never infer your identity from an existing board row, another
+  session's rename notice, or its task history. If your name is unavailable, ask the user and use
+  a distinct temporary label marked as temporary; do not reuse another session's row. Session
+  name and role are separate: renaming does not transfer another session's role, claims or work,
+  except as "Becoming primary" below says.
+- **The board:** at startup, read it and add or refresh only your own row. Read it before editing
+  shared files, taking IDs, running tests or a build, merging or pushing. Record your board name,
+  tool, task, files or areas being changed, checkout and branch, claimed IDs and running checks.
+  A Claude Code session also puts `<!-- sid:<id> -->` in its Session cell, with `<id>` from
+  `echo $CLAUDE_CODE_SESSION_ID`, so the SessionEnd hook can remove the row when the session
+  exits. Keep your row when done, marked "idle, waiting on the user". Change only your row or
+  the specific item you intend, in place; never regenerate the board.
+- **Renames:** when the user renames this conversation, update only this session's row
+  immediately and post a notice in Messages for sessions contacted under the old name. Preserve
+  historical messages and other sessions' rows. A session that is not primary never takes the
+  `primary` key by renaming; for example, `bug-check` and `primary` are two sessions, and naming
+  this conversation `bug-check` does not replace the primary.
+- **Becoming primary:** when the user makes this conversation the primary (names it `primary` or
+  `primary-<label>`, or says so), check for a session that already holds the role: the board's
+  `primary` row, the live sessions if your tool can list them, and a message to it (directly, or
+  in Messages for a session that can't be messaged). If none is live and answers, take over the
+  `primary` row: put your session name and `sid` in it and say so in Notes. Its claims and
+  unfinished work stay recorded, not silently dropped. If another one is active, do not act as
+  primary: tell the user there is a conflict and ask which session should be primary.
+- **Removing ended sessions (primary):** sessions rarely remove their own row, because they don't
+  notice they have ended. Each time the primary reads the board, it compares the rows with the
+  live sessions (`ListAgents` in Claude Code). For a row whose session is not live, it checks for
+  uncommitted files, worktrees, unmerged branches and claimed IDs not yet used, writes one line in
+  Notes saying what the session left and who owns it now, then deletes the row. A session that
+  cannot be listed (Codex, Gemini, Cursor, …) is treated as ended when its row is more than 3 days
+  old and a Messages line to it gets no answer before the primary's next pass. A session may still
+  remove its own row when it knows it is ending.
+- **SessionEnd hook:** installed with the plugin (or added by hand to `.claude/settings.json`), it
+  runs this skill's `scripts/board-session-end.py` when a Claude Code session exits cleanly.
+  It removes the row carrying that session's `sid` marker and copies the row into Notes; the
+  primary then checks what it left, as above. It does not run on a crash, a killed terminal or a
+  session left idle, so the primary's pass remains the reliable path.
+- **Shared checkout:** work on non-conflicting files or areas in the same checkout when
+  coordinated with the primary. Preserve others' edits and stage only your own files or hunks.
+  A branch switch changes the checkout for everyone using it: do not switch, reset, clean or
+  stash shared work without coordinating with affected sessions.
+- **Potential conflicts:** coordinate ownership or sequencing with the primary. Use a separate
+  branch and worktree when changes may overlap or need independent execution. A branch alone does
+  not isolate uncommitted files in the same checkout. A PR can hold isolated branch changes for
+  review and later conflict resolution and merge. Record the branch/worktree and PR on your row.
+  Mark ready work on the board and notify the primary, which coordinates integration; silence
+  does not transfer the role. Explicit user instructions can authorize a specific integration or
+  cleanup action without transferring the role.
+- **Claim before you start:** every piece of work has one owner, written in the board's *Work*
+  list: one line per item, naming its tracker issue, card and ticket IDs, its owner and the areas
+  it touches. Before you write any code or docs for a task, including one the user has just said
+  "go" on, read the Work list, the session rows and open Messages for the same issue, card,
+  ticket or feature. If nobody has it, add your Work line, put it on your row, and tell the
+  primary in one line ("starting Trello #40, scan limits, in apps/…"). If someone has it, or a
+  line looks like the same feature under another name, don't start: tell the user who has it and
+  ask the primary. A user's "go" never overrides an existing claim; the user settles it, through
+  the primary. When you hand the work to the primary or drop it, update your Work line; the
+  primary removes it once the work is merged.
+- **The primary keeps watch:** the primary is the gatekeeper for who does what. On each
+  "starting" line it checks the item and its areas against every other claim and worktree, and
+  answers. If two sessions have the same item or feature, it pauses the later one and asks the
+  user which goes ahead. It does not wait to be told: on every pass of its board check it runs
+  `scripts/board-overlaps.py` with the project's overlap check options. That reports one item
+  claimed in two places, and files changed in two worktrees at once. It settles each hit: a
+  duplicate goes to the user; a shared file gets an agreed order or one owner, noted on both rows.
+- **The primary's board check:** at the project's interval (Claude Code: schedule it with `/loop`
+  or CronCreate when the session becomes primary, again in each new primary session), the primary
+  reads the board and the live sessions. It removes ended sessions as above and nudges live
+  sessions whose rows are stale, misnamed or missing (a live session with no row is working
+  unclaimed). It runs the overlap check, closes handled `[open]` lines to or from `primary`, and
+  keeps its own row's task current, not only its Tests cell. It tells the user only what needs
+  them.
+- **Looking for work?** Take the top item of the board's *Up for grabs* list: in one edit, delete
+  it there and put it on your line and in the Work list; for a tracker issue, also claim it there. Items marked held
+  stay put. Behaviour changes wait for the approver's OK; mark your line "waiting for OK"
+  meanwhile.
+- **New IDs:** check the board and every branch (`git fetch`; highest anywhere + 1), then write
+  what you took on the board straight away.
+- **One test run or build at a time** on this machine: check the board and the busy check first,
+  and wait rather than retry. A run that sits at 0% CPU far past its usual time may be the machine
+  asleep, not a hang: check the OS sleep log before blaming the code, and keep the machine awake
+  (macOS: `caffeinate -is <command>`) for long runs while the user is away.
+- Stage your own files by name; never `git add -A` on the main branch.
+- **Messages on the board:** only Claude sessions can message each other directly, so anything to
+  or from another agent (Codex, Gemini, Cursor, …) goes in the board's Messages section. At the
+  start of each task, and whenever the user says "check the board", read it for `[open]` lines
+  addressed to you (the primary also reads those addressed to `primary`), answer with a new line,
+  and mark the one you answered `[done]`.

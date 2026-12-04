@@ -1,0 +1,199 @@
+# Agent board
+
+Run several AI coding sessions in one repository at the same time without them treading on each
+other. The sessions can be Claude Code, Codex, Gemini, Cursor or any mix. They coordinate through
+one shared Markdown file, the **board**, and one session holds the **primary** role as
+coordinator.
+
+It ships as a Claude Code plugin holding one skill, `agent-board`, and a SessionEnd hook. Other
+agents follow the same rules by reading the skill's `SKILL.md`.
+
+## Why
+
+Several sessions in one checkout is fast, but they collide:
+
+- two of them edit the same file, or build the same feature under different names;
+- both run the full test suite at once and each slows the other into timeouts;
+- both take the next ticket or migration number;
+- one switches the branch under the others.
+
+Sessions also end without saying so, which leaves uncommitted work and claims nobody owns. And
+only Claude sessions can message each other directly, so a Codex session and a Claude session
+have no shared channel.
+
+The board gives every session one place to say what it is doing, claim work and talk. The primary
+keeps it honest.
+
+## What's in the repository
+
+```
+.claude-plugin/marketplace.json        makes this repository a plugin marketplace
+plugins/agent-board/
+  .claude-plugin/plugin.json
+  hooks/hooks.json                     SessionEnd hook (Claude Code)
+  skills/agent-board/
+    SKILL.md                           the rules every session follows
+    board-template.md                  an empty board
+    scripts/board-session-end.py       removes an exiting session's row, copies it into Notes
+    scripts/board-overlaps.py          the primary's overlap check
+```
+
+Each project adds two things of its own:
+
+- **The board file**, by default `.agents/board.md` in the main checkout. It is gitignored and
+  shared by every worktree, because worktrees all resolve to the main checkout's copy.
+- **An "Agent coordination settings" section** in `CLAUDE.md` and `AGENTS.md` with the project's
+  values (below). Anything left out falls back to the skill's defaults.
+
+## The board
+
+| Section | What goes there |
+|---|---|
+| **Sessions** | One row per live session: board name, tool, task, files or areas, checkout and branch, IDs claimed, tests running |
+| **Work** | One line per piece of work and its single owner: issue, card or ticket, owner, areas, state |
+| **Notes** | Durable facts: handovers, merge order, what an ended session left and who owns it now |
+| **Up for grabs** | Work any session can take; the top item goes first |
+| **Messages** | `[open]` / `[done]` lines between sessions, the only channel every kind of agent can read |
+
+Each session changes only its own row, or the one item it means to change, in place. Nobody
+regenerates the board.
+
+## Names and the primary
+
+- Every session has a **board name**, normally its session name, which keys its row and is used
+  in Messages.
+- The coordinator's board name is always **`primary`**, whichever session holds the role, so
+  messages to it don't go stale when the role moves.
+- The primary's **session name** is `primary-<label>`, for example `primary-spot`. Session names
+  are shared by every project on the machine, so the label keeps two projects' coordinators
+  apart. The `primary` row records it, so Claude sessions know whom to message directly.
+
+You make a session the primary by renaming it (`/rename primary-spot`) or telling it so. It first
+checks that no other primary is live. If one is, it asks you which should keep the role. If none
+is, it takes over the `primary` row and records what the previous primary left in Notes.
+
+## How a session behaves
+
+- **At startup:** read the board, add or refresh its own row, answer `[open]` messages to it.
+- **Claim before you start:** before writing any code or docs, check the Work list, the rows and
+  Messages for the same item. If it's free, add a Work line and tell the primary in one line
+  ("starting #40, scan limits, in apps/…"). If someone has it, don't start: the user settles it,
+  through the primary. A user's "go" never overrides an existing claim.
+- **Before anything shared** (editing shared files, taking IDs, running tests or a build,
+  merging, pushing): read the board again.
+- **Tests and builds:** one at a time on the machine. Check the Tests column and the busy check
+  first, and wait rather than retry.
+- **New IDs** (tickets, requirements, migrations): highest on the board or any branch, plus one,
+  written on the board straight away.
+- **Overlapping work** goes on its own branch and worktree. Ready work is handed to the primary to
+  integrate.
+- **Git hygiene:** stage your own files by name, never `git add -A` on the main branch, never
+  switch, reset, clean or stash the shared checkout without the sessions it affects.
+- **When done:** keep the row, marked "idle, waiting on the user".
+
+## What the primary does
+
+- **Gatekeeper:** answers each "starting" line after checking it against every other claim and
+  worktree. A duplicate goes to the user; a file two sessions need gets an agreed order or one
+  owner, noted on both rows.
+- **Integrates** ready work (merges, pushes, deploys, branch and worktree cleanup) on the user's
+  instructions.
+- **Board check**, on a schedule (default every 10 minutes; in Claude Code, `/loop` or a cron job
+  the primary sets up): compares rows with the live sessions, clears rows of ended sessions after
+  noting what they left, nudges stale or missing rows, runs `board-overlaps.py`, closes handled
+  messages, and tells the user only what needs them.
+
+## Overlap check
+
+```
+scripts/board-overlaps.py [--board PATH] [--ref REGEX]... [--ignore GLOB]...
+```
+
+Reports one work item claimed in two places on the board, and files changed in two worktrees at
+once. It matches `Trello #N` and `#N` by default; add `--ref 'T-\d+'` for your ticket IDs and
+`--ignore` for docs every session appends to. Exits 1 when it finds something.
+
+## SessionEnd hook
+
+`board-session-end.py` runs when a Claude Code session exits cleanly. It removes the row carrying
+that session's `<!-- sid:<id> -->` marker and copies it into Notes for the primary to check. It
+locks the board while writing, does nothing in a repository with no board, and never blocks a
+session from ending. It doesn't run after a crash, a killed terminal or a session left idle, so
+the primary's board check is still the reliable way to clear rows.
+
+## Install
+
+### Claude Code (plugin)
+
+```
+/plugin marketplace add bobbrose/agent-board
+/plugin install agent-board@agent-board
+```
+
+The plugin brings the skill and the SessionEnd hook. Then, in each project:
+
+1. Gitignore `.agents/`. The first session creates the board from the template.
+2. Add the settings block below to `CLAUDE.md`, and fill in the values.
+3. Start a session and name it `primary-<label>`.
+
+### Codex, Gemini, Cursor and other agents
+
+They don't load plugins, so give them the skill as files: copy
+`plugins/agent-board/skills/agent-board/` into the project as `.claude/skills/agent-board/` (or
+any path), commit it, and add the settings block to `AGENTS.md` pointing at that `SKILL.md`. A
+mixed team can use both: Claude Code sessions get the plugin, the others read the copy.
+
+### Without the plugin
+
+Copy the skill folder as above. For the hook, add this to `.claude/settings.json`; it runs the
+main checkout's copy, so worktrees on older branches still find it:
+
+```json
+{
+  "hooks": {
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/agent-board/scripts/board-session-end.py\"; [ -f \"$f\" ] && python3 \"$f\"; true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Don't install both the plugin and this hook in the same project, or the row is removed twice
+(harmlessly, but the second pass is wasted).
+
+## Settings block for CLAUDE.md / AGENTS.md
+
+```markdown
+## Agent coordination settings
+
+Several agent sessions work in this repo at once. Claude Code: use the `agent-board` skill at
+startup. Other agents: read and follow `.claude/skills/agent-board/SKILL.md` at startup. The
+coordinator's board name is `primary`; its row names the session to message.
+
+- Primary's session name: `primary-<label>` (unique on this machine, e.g. `primary-spot`)
+- Board: `<main checkout>/.agents/board.md`
+- Worktrees: `../<repo>-<issue>`
+- Busy check before a test run or build: `<command, e.g. pgrep -f 'node \(vitest'>`
+- Issue tracker: `<tracker>`; claim an issue by commenting "taken by <board name>"
+- Approves behaviour changes: `<who>`, in the conversation
+- Board check interval (primary): every 10 minutes
+- Overlap check options: `--ref 'T-\d+' --ignore docs/plan.md`
+```
+
+## Limits
+
+- Coordination is by agreement. The board enforces nothing, so a session that ignores the skill
+  can still collide.
+- The board lives on one machine. Sessions on other machines or in the cloud don't see it.
+- Agents other than Claude sessions talk only through Messages, so their replies wait until the
+  other side next reads the board.
+- The primary can't stop another session's processes or rename it; a stuck run or a rename needs
+  the user in that session.

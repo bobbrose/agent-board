@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Find two sessions doing the same work (agent-board skill, primary's check).
+
+Reports:
+  1. The same work item (a tracker issue, card or ticket reference) claimed in two places on the
+     board: two lines of the Work list, or two session rows other than primary's.
+  2. Files changed in two worktrees at once (committed on the branch or not yet committed).
+
+Usage, from any checkout of the repository:
+  board-overlaps.py [--board PATH] [--ref REGEX]... [--ignore GLOB]...
+
+  --ref     a reference pattern to match, besides the defaults: `Trello #12`, `#12`
+  --ignore  a file glob that many sessions append to on purpose (shared docs)
+
+Exit status 1 when something overlaps, so a scheduled check can tell at a glance.
+"""
+import argparse
+import fnmatch
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+
+def git(*args: str, cwd: Path | None = None) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True).stdout.strip()
+
+
+def main_root() -> Path:
+    common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+    return common.parent
+
+
+def default_branch(root: Path) -> str:
+    head = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", cwd=root)
+    return head or "main"
+
+
+def worktrees(root: Path) -> list[tuple[Path, str]]:
+    out, path = [], None
+    for line in git("worktree", "list", "--porcelain", cwd=root).splitlines():
+        if line.startswith("worktree "):
+            path = Path(line[len("worktree "):])
+        elif line.startswith("branch ") and path is not None:
+            out.append((path, line[len("branch refs/heads/"):]))
+    return out
+
+
+def changed_files(path: Path, base_ref: str) -> set[str]:
+    base = git("merge-base", "HEAD", base_ref, cwd=path)
+    files = set(git("diff", "--name-only", f"{base}..HEAD", cwd=path).splitlines()) if base else set()
+    for line in git("status", "--porcelain", "--untracked-files=all", cwd=path).splitlines():
+        name = line[3:].split(" -> ")[-1].strip('"')
+        if name:
+            files.add(name)
+    return files
+
+
+def board_claims(board: Path, patterns: list[re.Pattern[str]]) -> dict[str, list[str]]:
+    """Each reference → the owners the board names for it (Work list owners and row keys)."""
+    claims: dict[str, list[str]] = defaultdict(list)
+    section = ""
+    for line in board.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip().lower()
+            continue
+        if not line.startswith("|") or line.startswith("|---"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if not cells or cells[0].lower() in ("session", "item"):
+            continue
+        key = re.sub(r"<!--.*?-->", "", cells[0]).strip()
+        if section == "work":
+            # the Work list: one line per item, its owner in the second column
+            refs = {m.group(0) for p in patterns for m in p.finditer(cells[0])}
+            owner = cells[1] if len(cells) > 1 else "?"
+            for ref in refs:
+                claims[normal(ref)].append(owner.split()[0] if owner.split() else "?")
+        elif section == "sessions":
+            if key.split()[0:1] == ["primary"]:
+                continue  # primary names others' work while integrating it
+            text = " ".join(cells[1:])
+            for ref in {normal(m.group(0)) for p in patterns for m in p.finditer(text)}:
+                claims[ref].append(key.split()[0])
+    return claims
+
+
+def normal(ref: str) -> str:
+    return re.sub(r"\s+", " ", ref.strip())
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--board")
+    ap.add_argument("--ref", action="append", default=[])
+    ap.add_argument("--ignore", action="append", default=[])
+    args = ap.parse_args()
+
+    root = main_root()
+    board = Path(args.board) if args.board else root / ".agents" / "board.md"
+    patterns = [re.compile(r"Trello #\d+"), re.compile(r"(?<![\w#])(?<!Trello )#\d+\b")]
+    patterns += [re.compile(r) for r in args.ref]
+    found = False
+
+    if board.exists():
+        for ref, places in sorted(board_claims(board, patterns).items()):
+            owners = sorted(set(places))
+            if len(owners) > 1:
+                found = True
+                print(f"SAME ITEM  {ref}: claimed by " + ", ".join(owners))
+    else:
+        print(f"(no board at {board})")
+
+    base = default_branch(root)
+    touched: dict[str, list[str]] = defaultdict(list)
+    for path, branch in worktrees(root):
+        if branch in (base.split("/")[-1],):
+            continue
+        for f in changed_files(path, base):
+            if not any(fnmatch.fnmatch(f, g) for g in args.ignore):
+                touched[f].append(f"{branch} ({path.name})")
+    for f, where in sorted(touched.items()):
+        if len(where) > 1:
+            found = True
+            print(f"SAME FILE  {f}: " + "; ".join(where))
+
+    if not found:
+        print("No overlaps: every item has one owner and no file is changed in two worktrees.")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

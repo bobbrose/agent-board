@@ -1,0 +1,7 @@
+{
+  "name": "agent-board",
+  "version": "0.1.0",
+  "description": "Coordinate several agent sessions (Claude Code, Codex, Gemini, Cursor) in one repository through a shared Markdown board, with one session in the primary role.",
+  "author": { "name": "Bob Rose" },
+  "keywords": ["multi-agent", "coordination", "worktrees", "codex", "parallel-sessions"]
+}
