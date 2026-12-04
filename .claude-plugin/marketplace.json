@@ -1,7 +1,10 @@
 {
   "name": "agent-board",
   "description": "Run several AI coding sessions in one repository through a shared Markdown board, with one session coordinating",
-  "owner": { "name": "Bob Rose" },
+  "owner": {
+    "name": "Bob Rose",
+    "url": "https://bobbrose.com"
+  },
   "plugins": [
     {
       "name": "agent-board",

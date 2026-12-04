@@ -197,3 +197,7 @@ coordinator's board name is `primary`; its row names the session to message.
   other side next reads the board.
 - The primary can't stop another session's processes or rename it; a stuck run or a rename needs
   the user in that session.
+
+## License
+
+MIT, see [LICENSE](LICENSE). By [Bob Rose](https://bobbrose.com).
