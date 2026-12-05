@@ -7,8 +7,10 @@ coordinator.
 
 Git coordinates code history; the agent board coordinates the agents writing it.
 
-It ships as a Claude Code plugin holding one skill, `agent-board`, and a SessionEnd hook. Other
-agents follow the same rules by reading the skill's `SKILL.md`.
+It ships as a Claude Code plugin holding one skill, `agent-board`, a SessionEnd hook and a
+`/agent-board:demo` command that shows it working in a throwaway repository in seconds. Other
+agents follow the same rules by reading the skill's `SKILL.md`. To get going, see
+[Install](#install) and [Try it](#try-it).
 
 ## Why
 
@@ -71,6 +73,69 @@ Agent board is for sessions you start yourself, in any tool (Claude Code, Codex,
 a mix), that may come and go over days. Everything they share is one Markdown file you can read
 and edit, and nothing runs besides the sessions.
 
+## Install
+
+### Claude Code (plugin)
+
+```
+/plugin marketplace add bobbrose/agent-board
+/plugin install agent-board@agent-board
+```
+
+The plugin brings the skill and the SessionEnd hook. Then, in each project:
+
+1. Gitignore `.agents/`. The first session creates the board from the template.
+2. Add the settings block below to `CLAUDE.md`, and fill in the values.
+3. Start a session and name it `primary-<label>`.
+
+### Codex, Gemini, Cursor and other agents
+
+They don't load plugins, so give them the skill as files: copy
+`plugins/agent-board/skills/agent-board/` into the project as `.claude/skills/agent-board/` (or
+any path), commit it, and add the settings block to `AGENTS.md` pointing at that `SKILL.md`. A
+mixed team can use both: Claude Code sessions get the plugin, the others read the copy.
+
+### Without the plugin
+
+Copy the skill folder as above. For the hook, add this to `.claude/settings.json`; it runs the
+main checkout's copy, so worktrees on older branches still find it:
+
+```json
+{
+  "hooks": {
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/agent-board/scripts/board-session-end.py\"; [ -f \"$f\" ] && python3 \"$f\"; true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Don't install both the plugin and this hook in the same project, or the row is removed twice
+(harmlessly, but the second pass is wasted).
+
+## Try it
+
+After installing the plugin, run `/agent-board:demo` in any Claude Code session, or run
+the script yourself:
+
+```
+python3 plugins/agent-board/skills/agent-board/scripts/board-demo.py [folder]
+```
+
+It builds a throwaway repository (by default `agent-board-demo` in your temp folder) and shows the
+overlap check catching two pretend sessions that claimed the same issue and edited the same file.
+Then it resets the board with three items up for grabs and prints a short tour: a primary and two
+workers in three terminals, where the second worker finds the first one's claim and doesn't
+start. Delete the folder when you're done.
+
 ## What's in the repository
 
 ```
@@ -85,7 +150,7 @@ plugins/agent-board/
     scripts/board-session-end.py       removes an exiting session's row, copies it into Notes
     scripts/board-overlaps.py          the primary's overlap check
     scripts/board-demo.py              a throwaway demo repository and a short tour
-tests/test_scripts.py                  tests for the scripts (python3 -m unittest discover -s tests)
+tests/                                tests for the scripts (python3 -m unittest discover -s tests)
 ```
 
 Each project adds two things of its own:
@@ -179,69 +244,6 @@ that session's `<!-- sid:<id> -->` marker and copies it into Notes for the prima
 locks the board while writing, does nothing in a repository with no board, and never blocks a
 session from ending. It doesn't run after a crash, a killed terminal or a session left idle, so
 the primary's board check is still the reliable way to clear rows.
-
-## Try it
-
-After installing the plugin (below), run `/agent-board:demo` in any Claude Code session, or run
-the script yourself:
-
-```
-python3 plugins/agent-board/skills/agent-board/scripts/board-demo.py [folder]
-```
-
-It builds a throwaway repository (by default `agent-board-demo` in your temp folder) and shows the
-overlap check catching two pretend sessions that claimed the same issue and edited the same file.
-Then it resets the board with three items up for grabs and prints a short tour: a primary and two
-workers in three terminals, where the second worker finds the first one's claim and doesn't
-start. Delete the folder when you're done.
-
-## Install
-
-### Claude Code (plugin)
-
-```
-/plugin marketplace add bobbrose/agent-board
-/plugin install agent-board@agent-board
-```
-
-The plugin brings the skill and the SessionEnd hook. Then, in each project:
-
-1. Gitignore `.agents/`. The first session creates the board from the template.
-2. Add the settings block below to `CLAUDE.md`, and fill in the values.
-3. Start a session and name it `primary-<label>`.
-
-### Codex, Gemini, Cursor and other agents
-
-They don't load plugins, so give them the skill as files: copy
-`plugins/agent-board/skills/agent-board/` into the project as `.claude/skills/agent-board/` (or
-any path), commit it, and add the settings block to `AGENTS.md` pointing at that `SKILL.md`. A
-mixed team can use both: Claude Code sessions get the plugin, the others read the copy.
-
-### Without the plugin
-
-Copy the skill folder as above. For the hook, add this to `.claude/settings.json`; it runs the
-main checkout's copy, so worktrees on older branches still find it:
-
-```json
-{
-  "hooks": {
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "f=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")/.claude/skills/agent-board/scripts/board-session-end.py\"; [ -f \"$f\" ] && python3 \"$f\"; true",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-Don't install both the plugin and this hook in the same project, or the row is removed twice
-(harmlessly, but the second pass is wasted).
 
 ## Settings block for CLAUDE.md / AGENTS.md
 

@@ -1,19 +1,35 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-12-05)
+
+First public release: the `agent-board` skill, board template, SessionEnd hook, overlap check
+and demo, extracted from the board used to run parallel Claude Code and Codex sessions on Spot.
+
+### Added
 
 - `/agent-board:demo` and `scripts/board-demo.py`: a throwaway repository where the overlap
   check catches two clashing sessions, then a short tour with real sessions.
+- An Updated column on session rows, so the primary can spot stale ones.
+- Tests for the scripts, run in CI on Python 3.9 and 3.13 on Linux and macOS.
+- README: an example board, how agent board differs from Claude Code agent teams, and a
+  "Try it" section.
 
-## 0.1.0 (2026-12)
+### Rules (SKILL.md)
 
-First public release: the `agent-board` skill, board template, SessionEnd hook and overlap check,
-extracted from the board used to run parallel Claude Code and Codex sessions on Spot.
+- After posting "starting", a session goes ahead unless its work touches a file or area on
+  another session's row; then it waits for the primary's answer.
+- Sessions in one checkout share one git index: check `git diff --cached --name-only` before
+  committing.
+- Worktrees don't isolate ports, local databases, caches or deploy targets.
+- A primary that can't list live sessions goes by each row's Updated time and a Messages ping.
+
+### Fixed
 
 - Overlap check: runs on Python 3.9 (the `python3` that ships with macOS).
 - Overlap check: no longer drops the first letter of a worktree's first changed file, which hid
   real overlaps; handles renames and file names with spaces.
 - Overlap check: owner names written with backticks or bold, or in another case, count as one
   owner, and a `` `primary` `` row is skipped as intended.
-- Tests for both scripts, run in CI on Python 3.9 and 3.13 on Linux and macOS.
-- README: an example board, and how agent board differs from Claude Code agent teams.
+- Overlap check: works in `master` repositories without a remote, and checks detached worktrees.
+- SessionEnd hook: runs on Windows (no `fcntl` needed; falls back from `python3` to `python`),
+  keeps the board's file mode, and keeps Notes as one list.
