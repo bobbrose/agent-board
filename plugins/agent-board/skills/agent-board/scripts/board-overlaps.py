@@ -14,6 +14,8 @@ Usage, from any checkout of the repository:
 
 Exit status 1 when something overlaps, so a scheduled check can tell at a glance.
 """
+from __future__ import annotations
+
 import argparse
 import fnmatch
 import re
@@ -23,8 +25,9 @@ from collections import defaultdict
 from pathlib import Path
 
 
-def git(*args: str, cwd: Path | None = None) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True).stdout.strip()
+def git(*args: str, cwd: Path | None = None, strip: bool = True) -> str:
+    out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True).stdout
+    return out.strip() if strip else out
 
 
 def main_root() -> Path:
@@ -50,11 +53,27 @@ def worktrees(root: Path) -> list[tuple[Path, str]]:
 def changed_files(path: Path, base_ref: str) -> set[str]:
     base = git("merge-base", "HEAD", base_ref, cwd=path)
     files = set(git("diff", "--name-only", f"{base}..HEAD", cwd=path).splitlines()) if base else set()
-    for line in git("status", "--porcelain", "--untracked-files=all", cwd=path).splitlines():
-        name = line[3:].split(" -> ")[-1].strip('"')
-        if name:
-            files.add(name)
+    # -z: NUL-separated, no quoting, and no stripping, which would eat the first entry's
+    # leading status space (" M file" -> "M file" -> "ile"). A rename is followed by an
+    # extra entry holding its old path, which is skipped.
+    entries = git("status", "--porcelain", "-z", "--untracked-files=all", cwd=path, strip=False).split("\0")
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        files.add(entry[3:])
+        if entry[0] in "RC":
+            i += 1
     return files
+
+
+def name_key(name: str) -> str:
+    """A board name as written, without Markdown emphasis or code marks, lowercased."""
+    name = re.sub(r"<!--.*?-->", "", name)
+    words = re.sub(r"[`*_]", " ", name).split()
+    return words[0].lower() if words else "?"
 
 
 def board_claims(board: Path, patterns: list[re.Pattern[str]]) -> dict[str, list[str]]:
@@ -70,19 +89,19 @@ def board_claims(board: Path, patterns: list[re.Pattern[str]]) -> dict[str, list
         cells = [c.strip() for c in line.strip("|").split("|")]
         if not cells or cells[0].lower() in ("session", "item"):
             continue
-        key = re.sub(r"<!--.*?-->", "", cells[0]).strip()
         if section == "work":
             # the Work list: one line per item, its owner in the second column
             refs = {m.group(0) for p in patterns for m in p.finditer(cells[0])}
-            owner = cells[1] if len(cells) > 1 else "?"
+            owner = name_key(cells[1]) if len(cells) > 1 else "?"
             for ref in refs:
-                claims[normal(ref)].append(owner.split()[0] if owner.split() else "?")
+                claims[normal(ref)].append(owner)
         elif section == "sessions":
-            if key.split()[0:1] == ["primary"]:
+            key = name_key(cells[0])
+            if key == "primary":
                 continue  # primary names others' work while integrating it
             text = " ".join(cells[1:])
             for ref in {normal(m.group(0)) for p in patterns for m in p.finditer(text)}:
-                claims[ref].append(key.split()[0])
+                claims[ref].append(key)
     return claims
 
 
