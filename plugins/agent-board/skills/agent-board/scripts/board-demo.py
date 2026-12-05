@@ -86,39 +86,18 @@ CLASH_BOARD = """
     ## Messages
     """
 
-CLEAN_BOARD = """
-    # Board
-
-    Shared by every session and worktree; see the `agent-board` skill.
-    Change only your own line, or the one item you mean, in place.
-
-    ## Sessions
-
-    | Session | Agent | On | Worktree / branch | IDs claimed | Tests |
-    |---|---|---|---|---|---|
-
-    **Checking in:** every active session adds its own row here with: board name (`primary` for the
-    coordinator, with its session name), tool, task, files or areas, checkout/branch, IDs claimed and
-    tests. Read Notes and Messages first.
-
-    ## Work
-
-    One line per piece of work, one owner each. Add yours before you start; see "Claim before you
-    start" in the skill. The primary removes a line once its work is merged.
-
-    | Item (issue, card, ticket) | Owner | Areas | State |
-    |---|---|---|---|
-
-    ## Notes
-
-    ## Up for grabs
-
+UP_FOR_GRABS = """
     - #1 Add a `farewell(name)` function to app/greet.py
     - #2 Add a 10% tax line to `total()` in app/billing.py
     - #3 Rename `greet()` to `hello()` (held: a behaviour change, needs the user's OK)
-
-    ## Messages
     """
+
+
+def clean_board() -> str:
+    """The skill's own empty board, with three items up for grabs."""
+    template = (SKILL_DIR / "board-template.md").read_text(encoding="utf-8")
+    items = textwrap.dedent(UP_FOR_GRABS).strip("\n")
+    return template.replace("## Up for grabs\n", f"## Up for grabs\n\n{items}\n", 1)
 
 
 def build_repo(root: Path) -> None:
@@ -184,7 +163,8 @@ def part_one(root: Path) -> None:
 
 
 def part_two(root: Path) -> None:
-    write(root / ".agents" / "board.md", CLEAN_BOARD)
+    board = root / ".agents" / "board.md"
+    board.write_text(clean_board(), encoding="utf-8")
     heading("Part 2: try it with real sessions")
     say(f"""
         The board is reset: no sessions, and three items up for grabs. Open three terminals in
