@@ -24,6 +24,51 @@ have no shared channel.
 The board gives every session one place to say what it is doing, claim work and talk. The primary
 keeps it honest.
 
+## What a board looks like
+
+Three sessions mid-afternoon: the primary integrating, a Claude session in a worktree, and a Codex
+session in the shared checkout that has finished and is waiting.
+
+```markdown
+## Sessions
+
+| Session | Agent | On | Worktree / branch | IDs claimed | Tests |
+|---|---|---|---|---|---|
+| primary (primary-spot) <!-- sid:9f2c… --> | Claude Code | merging #38; board check every 10 min | main | | |
+| scan-limits <!-- sid:41ab… --> | Claude Code | #40 scan limits, apps/scanner/ | ../spot-40 · scan-limits | T-258 | unit tests, 14:05 |
+| pdf-fix | Codex | idle, waiting on the user | main | | |
+
+## Work
+
+| Item (issue, card, ticket) | Owner | Areas | State |
+|---|---|---|---|
+| #38 export button | primary | apps/web/export/ | merging |
+| #40 scan limits | scan-limits | apps/scanner/ | in progress |
+| #41 PDF margins | pdf-fix | apps/pdf/ | handed to primary |
+
+## Notes
+
+- 14:20 · #41 is on branch pdf-margins; merge after #38, both touch apps/web/layout.ts.
+
+## Up for grabs
+
+- #44 rate-limit message copy
+- #45 retry on 429 (held: needs Bob's OK)
+
+## Messages
+
+- [open] primary → pdf-fix: tests on pdf-margins fail on main's fixtures; rebase after #38 lands?
+- [done] scan-limits → primary: starting #40, scan limits, in apps/scanner/ (ok, primary)
+```
+
+## How it differs from Claude Code agent teams
+
+Claude Code's [agent teams](https://code.claude.com/docs/en/agent-teams) start teammates from one
+lead session, all Claude, and coordinate them through Claude Code's own task list and messaging.
+Agent board is for sessions you start yourself, in any tool (Claude Code, Codex, Gemini, Cursor or
+a mix), that may come and go over days. Everything they share is one Markdown file you can read
+and edit, and nothing runs besides the sessions.
+
 ## What's in the repository
 
 ```
@@ -36,6 +81,7 @@ plugins/agent-board/
     board-template.md                  an empty board
     scripts/board-session-end.py       removes an exiting session's row, copies it into Notes
     scripts/board-overlaps.py          the primary's overlap check
+tests/test_scripts.py                  tests for both scripts (python3 -m unittest discover -s tests)
 ```
 
 Each project adds two things of its own:
