@@ -7,7 +7,7 @@ coordinator.
 
 Git coordinates code history; the agent board coordinates the agents writing it.
 
-It ships as a Claude Code plugin holding one skill, `agent-board`, a SessionEnd hook and a
+It ships as a Claude Code plugin holding one skill, `agent-board`, session hooks and a
 `/agent-board:demo` command that shows it working in a throwaway repository in seconds. Other
 agents follow the same rules by reading the skill's `SKILL.md`. To get going, see
 [Install](#install) and [Try it](#try-it).
@@ -77,16 +77,26 @@ and edit, and nothing runs besides the sessions.
 
 ### Claude Code (plugin)
 
-```
-/plugin marketplace add bobbrose/agent-board
-/plugin install agent-board@agent-board
-```
+Run these one at a time; Claude Code takes one slash command per message:
 
-The plugin brings the skill and the SessionEnd hook. Then, in each project:
+1. `/plugin marketplace add bobbrose/agent-board`
+2. `/plugin install agent-board@agent-board`
+
+Then start a new session (or run `/reload-plugins`) so the hooks load. The plugin brings the
+skill, the demo command and three hooks:
+
+- **SessionStart:** in a repository with a board, adds a placeholder row for the new session and
+  tells Claude to load the skill, so every session checks in without being asked.
+- **UserPromptSubmit:** after a `/rename`, puts the new name on the session's row at its next
+  prompt (`/rename` alone runs no hook) and reminds Claude of the rename and primary rules.
+- **SessionEnd:** removes the session's row (below).
+
+Then, in each project:
 
 1. Gitignore `.agents/`. The first session creates the board from the template.
 2. Add the settings block below to `CLAUDE.md`, and fill in the values.
-3. Start a session and name it `primary-<label>`.
+3. Start a session and name it `primary-<label>`, then send it any message (for example "take
+   the primary role"). It creates the board if needed and tells you where it is.
 
 ### Codex, Gemini, Cursor and other agents
 
@@ -118,7 +128,10 @@ main checkout's copy, so worktrees on older branches still find it:
 }
 ```
 
-Don't install both the plugin and this hook in the same project, or the row is removed twice
+For the check-in hooks, add `SessionStart` and `UserPromptSubmit` entries the same way, with
+`board-context.py` in place of `board-session-end.py`.
+
+Don't install both the plugin and these hooks in the same project, or the row is removed twice
 (harmlessly, but the second pass is wasted).
 
 ## Try it
@@ -143,10 +156,11 @@ start. Delete the folder when you're done.
 plugins/agent-board/
   .claude-plugin/plugin.json
   commands/demo.md                     /agent-board:demo
-  hooks/hooks.json                     SessionEnd hook (Claude Code)
+  hooks/hooks.json                     SessionStart, UserPromptSubmit and SessionEnd hooks
   skills/agent-board/
     SKILL.md                           the rules every session follows
     board-template.md                  an empty board
+    scripts/board-context.py           checks a new or renamed session in on the board
     scripts/board-session-end.py       removes an exiting session's row, copies it into Notes
     scripts/board-overlaps.py          the primary's overlap check
     scripts/board-demo.py              a throwaway demo repository and a short tour

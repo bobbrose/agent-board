@@ -1,6 +1,6 @@
 ---
 name: agent-board
-description: Coordinate several agent sessions (Claude Code, Codex, Gemini, Cursor, …) working in one repository through a shared Markdown board, with one session in the `primary` role. Use at the start of every session in a repo that has an agent board, before editing shared files, taking IDs, running tests or a build, merging or pushing, when the user says "check the board", renames the session, or makes this session the primary.
+description: Coordinate several agent sessions (Claude Code, Codex, Gemini, Cursor, …) working in one repository through a shared Markdown board, with one session in the `primary` role. Use it at the very start of every session in a repository that has `.agents/board.md` or an "Agent coordination settings" section in CLAUDE.md or AGENTS.md, before any other work, even when the user hasn't mentioned the board. Use it again whenever the session is renamed (`/rename`, including to `primary-<label>`), when the user says "check the board" or makes this session the primary, and before editing shared files, taking IDs, running tests or a build, merging or pushing.
 ---
 
 # Agent board
@@ -31,7 +31,13 @@ default.
 | Board check interval (primary) | every 10 minutes |
 | Overlap check options | none: `scripts/board-overlaps.py` matches `Trello #N` and `#N`; add `--ref` for ticket IDs and `--ignore` for docs everyone appends to |
 
-If the board file doesn't exist yet, create it from `board-template.md` next to this file.
+If the board file doesn't exist yet, create it from `board-template.md` next to this file, and
+tell the user its full path, since it is gitignored and easy to miss.
+
+In Claude Code, the plugin's hooks help: at session start they add a placeholder row for the
+session (task "just started, no task yet", with its `sid`) and remind you to load this skill;
+after a `/rename` they put the new name on your row at your next prompt. Fill in the row; the
+rules below still apply.
 
 ## Names and the primary
 
@@ -73,7 +79,8 @@ If the board file doesn't exist yet, create it from `board-template.md` next to 
   `primary-<label>`, or says so), check for a session that already holds the role: the board's
   `primary` row, the live sessions if your tool can list them, and a message to it (directly, or
   in Messages for a session that can't be messaged). If none is live and answers, take over the
-  `primary` row: put your session name and `sid` in it and say so in Notes. Its claims and
+  `primary` row: put your session name and `sid` in it, say so in Notes, and tell the user the
+  board's full path. Its claims and
   unfinished work stay recorded, not silently dropped. If another one is active, do not act as
   primary: tell the user there is a conflict and ask which session should be primary.
 - **Removing ended sessions (primary):** sessions rarely remove their own row, because they don't

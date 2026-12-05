@@ -12,12 +12,14 @@ Part of the agent-board skill; set BOARD_REL if the board lives elsewhere.
 import datetime
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
 import tempfile
 
 BOARD_REL = os.path.join(".agents", "board.md")
+PLACEHOLDER_TASK = "just started, no task yet"  # board-context.py's row for a new session
 
 
 def main_checkout(cwd):
@@ -62,6 +64,19 @@ def add_notes(lines, notes):
     return lines[:j] + block + lines[j:]
 
 
+def forget_name(sid, root):
+    """Remove the name board-context.py remembered for this session."""
+    safe = re.sub(r"[^\w-]", "-", sid)
+    folders = [os.path.join(root, ".agents", ".session-titles")]
+    if os.environ.get("CLAUDE_PLUGIN_DATA"):
+        folders.append(os.path.join(os.environ["CLAUDE_PLUGIN_DATA"], "session-titles"))
+    for folder in folders:
+        try:
+            os.remove(os.path.join(folder, safe))
+        except OSError:
+            pass
+
+
 def main():
     data = json.load(sys.stdin)
     sid = (data.get("session_id") or "").strip()
@@ -75,6 +90,7 @@ def main():
     board = os.path.join(root, BOARD_REL)
     if not os.path.exists(board):
         return
+    forget_name(sid, root)
     marker = f"<!-- sid:{sid} -->"
     with open(board + ".lock", "w") as lock_file:
         lock(lock_file)
@@ -89,8 +105,10 @@ def main():
             f"- {stamp} · SessionEnd hook ({reason}): removed the row of an ended session. "
             f"Primary: check it left nothing behind. Row was: {row.replace(marker, '').strip()}"
             for row in removed
+            if PLACEHOLDER_TASK not in row  # a session that never took on any work
         ]
-        kept = add_notes(kept, notes)
+        if notes:
+            kept = add_notes(kept, notes)
         mode = stat.S_IMODE(os.stat(board).st_mode)
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(board), prefix=".board.")
         with os.fdopen(fd, "w", encoding="utf-8") as f:

@@ -1,5 +1,27 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/agent-board/scripts/board-context.py\" || python \"${CLAUDE_PLUGIN_ROOT}/skills/agent-board/scripts/board-context.py\"; true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/agent-board/scripts/board-context.py\" || python \"${CLAUDE_PLUGIN_ROOT}/skills/agent-board/scripts/board-context.py\"; true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "hooks": [
