@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `/agent-board:demo` and `scripts/board-demo.py`: a throwaway repository where the overlap
+  check catches two clashing sessions, then a short tour with real sessions.
+
 ## 0.1.0 (2026-12)
 
 First public release: the `agent-board` skill, board template, SessionEnd hook and overlap check,

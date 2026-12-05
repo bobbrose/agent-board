@@ -75,13 +75,15 @@ and edit, and nothing runs besides the sessions.
 .claude-plugin/marketplace.json        makes this repository a plugin marketplace
 plugins/agent-board/
   .claude-plugin/plugin.json
+  commands/demo.md                     /agent-board:demo
   hooks/hooks.json                     SessionEnd hook (Claude Code)
   skills/agent-board/
     SKILL.md                           the rules every session follows
     board-template.md                  an empty board
     scripts/board-session-end.py       removes an exiting session's row, copies it into Notes
     scripts/board-overlaps.py          the primary's overlap check
-tests/test_scripts.py                  tests for both scripts (python3 -m unittest discover -s tests)
+    scripts/board-demo.py              a throwaway demo repository and a short tour
+tests/test_scripts.py                  tests for the scripts (python3 -m unittest discover -s tests)
 ```
 
 Each project adds two things of its own:
@@ -166,6 +168,21 @@ that session's `<!-- sid:<id> -->` marker and copies it into Notes for the prima
 locks the board while writing, does nothing in a repository with no board, and never blocks a
 session from ending. It doesn't run after a crash, a killed terminal or a session left idle, so
 the primary's board check is still the reliable way to clear rows.
+
+## Try it
+
+After installing the plugin (below), run `/agent-board:demo` in any Claude Code session, or run
+the script yourself:
+
+```
+python3 plugins/agent-board/skills/agent-board/scripts/board-demo.py [folder]
+```
+
+It builds a throwaway repository (by default `agent-board-demo` in your temp folder) and shows the
+overlap check catching two pretend sessions that claimed the same issue and edited the same file.
+Then it resets the board with three items up for grabs and prints a short tour: a primary and two
+workers in three terminals, where the second worker finds the first one's claim and doesn't
+start. Delete the folder when you're done.
 
 ## Install
 

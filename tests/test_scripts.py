@@ -11,6 +11,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent.parent / "plugins/agent-board/skills/agent-board/scripts"
 OVERLAPS = SCRIPTS / "board-overlaps.py"
 SESSION_END = SCRIPTS / "board-session-end.py"
+DEMO = SCRIPTS / "board-demo.py"
 
 GIT_ENV = {
     **os.environ,
@@ -188,6 +189,27 @@ class SessionEndTest(unittest.TestCase):
     def test_never_fails(self):
         for payload in ("", "not json", json.dumps({"session_id": "abc", "cwd": "/nonexistent"})):
             self.assertEqual(self.run_hook(payload).returncode, 0, payload)
+
+
+class DemoTest(unittest.TestCase):
+    def test_demo_catches_both_clashes_and_leaves_a_clean_sandbox(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "sandbox"
+            out = subprocess.run([sys.executable, "-I", str(DEMO), str(root)], env=GIT_ENV,
+                                 capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            self.assertIn("SAME ITEM  #1: claimed by feature-a, feature-b", out.stdout)
+            self.assertIn("SAME FILE  app/greet.py", out.stdout)
+            board = (root / ".agents" / "board.md").read_text()
+            self.assertIn("- #1 Add a `farewell(name)` function", board)
+            self.assertNotIn("feature-a", board)
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["sandbox"])
+            for name in ("CLAUDE.md", "AGENTS.md"):
+                self.assertIn("primary-demo", (root / name).read_text())
+            # A second run refuses to overwrite the sandbox.
+            again = subprocess.run([sys.executable, "-I", str(DEMO), str(root)], env=GIT_ENV,
+                                   capture_output=True, text=True)
+            self.assertEqual(again.returncode, 1)
 
 
 if __name__ == "__main__":
