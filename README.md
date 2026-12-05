@@ -5,6 +5,8 @@ other. The sessions can be Claude Code, Codex, Gemini, Cursor or any mix. They c
 one shared Markdown file, the **board**, and one session holds the **primary** role as
 coordinator.
 
+Git coordinates code history; the agent board coordinates the agents writing it.
+
 It ships as a Claude Code plugin holding one skill, `agent-board`, and a SessionEnd hook. Other
 agents follow the same rules by reading the skill's `SKILL.md`.
 
@@ -32,11 +34,11 @@ session in the shared checkout that has finished and is waiting.
 ```markdown
 ## Sessions
 
-| Session | Agent | On | Worktree / branch | IDs claimed | Tests |
-|---|---|---|---|---|---|
-| primary (primary-spot) <!-- sid:9f2c… --> | Claude Code | merging #38; board check every 10 min | main | | |
-| scan-limits <!-- sid:41ab… --> | Claude Code | #40 scan limits, apps/scanner/ | ../spot-40 · scan-limits | T-258 | unit tests, 14:05 |
-| pdf-fix | Codex | idle, waiting on the user | main | | |
+| Session | Agent | On | Worktree / branch | IDs claimed | Tests | Updated |
+|---|---|---|---|---|---|---|
+| primary (primary-spot) <!-- sid:9f2c… --> | Claude Code | merging #38; board check every 10 min | main | | | 14:30 |
+| scan-limits <!-- sid:41ab… --> | Claude Code | #40 scan limits, apps/scanner/ | ../spot-40 · scan-limits | T-258 | unit tests, 14:05 | 14:05 |
+| pdf-fix | Codex | idle, waiting on the user | main | | | 14:18 |
 
 ## Work
 
@@ -125,7 +127,8 @@ is, it takes over the `primary` row and records what the previous primary left i
 - **At startup:** read the board, add or refresh its own row, answer `[open]` messages to it.
 - **Claim before you start:** before writing any code or docs, check the Work list, the rows and
   Messages for the same item. If it's free, add a Work line and tell the primary in one line
-  ("starting #40, scan limits, in apps/…"). If someone has it, don't start: the user settles it,
+  ("starting #40, scan limits, in apps/…"), then start, unless it touches a file or area on
+  another session's row: then wait for the primary's answer. If someone has it, don't start: the user settles it,
   through the primary. A user's "go" never overrides an existing claim.
 - **Before anything shared** (editing shared files, taking IDs, running tests or a build,
   merging, pushing): read the board again.
@@ -136,7 +139,10 @@ is, it takes over the `primary` row and records what the previous primary left i
 - **Overlapping work** goes on its own branch and worktree. Ready work is handed to the primary to
   integrate.
 - **Git hygiene:** stage your own files by name, never `git add -A` on the main branch, never
-  switch, reset, clean or stash the shared checkout without the sessions it affects.
+  switch, reset, clean or stash the shared checkout without the sessions it affects. Sessions in
+  one checkout share one git index, so check `git diff --cached --name-only` before committing.
+- **Worktrees** isolate files, not ports, local databases, caches or deploy targets; name those
+  on your row and in the busy check.
 - **When done:** keep the row, marked "idle, waiting on the user".
 
 ## What the primary does
@@ -160,6 +166,11 @@ scripts/board-overlaps.py [--board PATH] [--ref REGEX]... [--ignore GLOB]...
 Reports one work item claimed in two places on the board, and files changed in two worktrees at
 once. It matches `Trello #N` and `#N` by default; add `--ref 'T-\d+'` for your ticket IDs and
 `--ignore` for docs every session appends to. Exits 1 when it finds something.
+
+It leaves out the checkout of the default branch (`origin/HEAD`, else `main` or `master`), where
+work is integrated. Sessions sharing one checkout can't be told apart by git either, so overlaps
+between them are for the primary to catch from the rows' areas. Worktrees on a detached HEAD are
+included.
 
 ## SessionEnd hook
 
@@ -260,6 +271,9 @@ coordinator's board name is `primary`; its row names the session to message.
   other side next reads the board.
 - The primary can't stop another session's processes or rename it; a stuck run or a rename needs
   the user in that session.
+- Listing live sessions needs `ListAgents` in Claude Code. Without it, the primary goes by each
+  row's Updated time and a Messages ping, and asks the user about rows that look stale.
+- The SessionEnd hook needs `python3` or `python` on the PATH.
 
 ## License
 

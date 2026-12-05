@@ -5,6 +5,8 @@ Reports:
   1. The same work item (a tracker issue, card or ticket reference) claimed in two places on the
      board: two lines of the Work list, or two session rows other than primary's.
   2. Files changed in two worktrees at once (committed on the branch or not yet committed).
+     The checkout of the default branch is left out: it is where work is integrated, and
+     sessions sharing one checkout can't be told apart by git.
 
 Usage, from any checkout of the repository:
   board-overlaps.py [--board PATH] [--ref REGEX]... [--ignore GLOB]...
@@ -35,18 +37,36 @@ def main_root() -> Path:
     return common.parent
 
 
-def default_branch(root: Path) -> str:
+def default_branch(root: Path) -> tuple[str, str]:
+    """The ref to diff against and the branch name the main checkout uses for it.
+
+    origin/HEAD when it is set; otherwise a local main or master; otherwise the main
+    checkout's current branch.
+    """
     head = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", cwd=root)
-    return head or "main"
+    if head:
+        return head, head.split("/", 1)[1] if "/" in head else head
+    for name in ("main", "master"):
+        if git("rev-parse", "--verify", "--quiet", f"refs/heads/{name}", cwd=root):
+            return name, name
+    current = git("symbolic-ref", "--short", "HEAD", cwd=root) or "main"
+    return current, current
 
 
 def worktrees(root: Path) -> list[tuple[Path, str]]:
-    out, path = [], None
-    for line in git("worktree", "list", "--porcelain", cwd=root).splitlines():
+    """Every worktree with its branch; a detached one is labelled "detached"."""
+    out, path, branch = [], None, None
+    for line in git("worktree", "list", "--porcelain", cwd=root).splitlines() + [""]:
         if line.startswith("worktree "):
-            path = Path(line[len("worktree "):])
-        elif line.startswith("branch ") and path is not None:
-            out.append((path, line[len("branch refs/heads/"):]))
+            path, branch = Path(line[len("worktree "):]), None
+        elif line.startswith("branch "):
+            branch = line[len("branch refs/heads/"):]
+        elif line == "detached":
+            branch = "detached"
+        elif not line and path is not None:
+            if branch is not None:  # a bare repository has neither
+                out.append((path, branch))
+            path = None
     return out
 
 
@@ -131,10 +151,12 @@ def main() -> int:
     else:
         print(f"(no board at {board})")
 
-    base = default_branch(root)
+    # The default branch's checkout is where work is integrated, so it is left out; sessions
+    # sharing one checkout can't be told apart by git, so that overlap is the primary's call.
+    base, base_name = default_branch(root)
     touched: dict[str, list[str]] = defaultdict(list)
     for path, branch in worktrees(root):
-        if branch in (base.split("/")[-1],):
+        if branch == base_name:
             continue
         for f in changed_files(path, base):
             if not any(fnmatch.fnmatch(f, g) for g in args.ignore):
