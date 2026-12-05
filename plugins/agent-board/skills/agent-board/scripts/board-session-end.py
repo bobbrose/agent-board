@@ -10,9 +10,9 @@ row with that marker. Never fails the session: errors go to stderr, exit code is
 Part of the agent-board skill; set BOARD_REL if the board lives elsewhere.
 """
 import datetime
-import fcntl
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -30,6 +30,38 @@ def main_checkout(cwd):
     return os.path.dirname(out.stdout.strip())
 
 
+def lock(f):
+    """Take an exclusive lock on an open file; no-op where neither lock is available."""
+    try:
+        import fcntl
+        fcntl.flock(f, fcntl.LOCK_EX)
+        return
+    except ImportError:
+        pass
+    try:
+        import msvcrt  # Windows
+        msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+    except (ImportError, OSError):
+        pass
+
+
+def add_notes(lines, notes):
+    """Insert notes at the top of the Notes section, as one list with the older notes."""
+    try:
+        at = next(i for i, l in enumerate(lines) if l.strip() == "## Notes") + 1
+    except StopIteration:
+        return lines + ["", "## Notes", ""] + notes
+    j = at
+    while j < len(lines) and not lines[j].strip():
+        j += 1
+    block = list(notes)
+    if j == at:
+        block = [""] + block
+    if j >= len(lines) or not lines[j].startswith("- "):
+        block += [""]
+    return lines[:j] + block + lines[j:]
+
+
 def main():
     data = json.load(sys.stdin)
     sid = (data.get("session_id") or "").strip()
@@ -44,8 +76,8 @@ def main():
     if not os.path.exists(board):
         return
     marker = f"<!-- sid:{sid} -->"
-    with open(board + ".lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with open(board + ".lock", "w") as lock_file:
+        lock(lock_file)
         with open(board, encoding="utf-8") as f:
             lines = f.read().split("\n")
         removed = [l for l in lines if l.startswith("|") and marker in l]
@@ -58,14 +90,12 @@ def main():
             f"Primary: check it left nothing behind. Row was: {row.replace(marker, '').strip()}"
             for row in removed
         ]
-        try:
-            at = next(i for i, l in enumerate(kept) if l.strip() == "## Notes") + 1
-            kept[at:at] = [""] + notes
-        except StopIteration:
-            kept += ["", "## Notes", ""] + notes
+        kept = add_notes(kept, notes)
+        mode = stat.S_IMODE(os.stat(board).st_mode)
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(board), prefix=".board.")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write("\n".join(kept))
+        os.chmod(tmp, mode)  # mkstemp makes it 0600; keep the board's own mode
         os.replace(tmp, board)
 
 
