@@ -1,6 +1,7 @@
-# Board
+# 🚦 Agent board
 
-Shared by every session and worktree; see the `agent-board` skill.
+Shared by every agent session and worktree in this repo. Made with
+[agent-board](https://github.com/bobbrose/agent-board); see its skill for the rules.
 Change only your own line, or the one item you mean, in place.
 
 ## Sessions
