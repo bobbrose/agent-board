@@ -52,7 +52,7 @@ class ContextHookTest(unittest.TestCase):
         self.assertIsNone(self.hook(CONTEXT, "SessionStart", source="startup"))
         text = self.hook(CONTEXT, "UserPromptSubmit", session_title="primary-homepage")
         board = self.repo.root / ".agents" / "board.md"
-        self.assertIn(f"just created at {board}", text)
+        self.assertIn(f"just created at {board.resolve()}", text)  # macOS: /var is /private/var
         self.assertIn("Becoming primary", text)
         self.assertIn("## Up for grabs", board.read_text())
         self.assertEqual(self.board_rows()[0].split("<!--")[0], "| primary-homepage ")
@@ -77,7 +77,7 @@ class ContextHookTest(unittest.TestCase):
     def test_start_adds_one_placeholder_row(self):
         self.repo.board()
         text = self.hook(CONTEXT, "SessionStart", source="startup")
-        self.assertIn(str(self.repo.root / ".agents" / "board.md"), text)
+        self.assertIn(str((self.repo.root / ".agents" / "board.md").resolve()), text)
         self.assertIn("placeholder row", text)
         self.hook(CONTEXT, "SessionStart", source="resume")
         rows = self.board_rows()
