@@ -4,7 +4,9 @@
 Skills load when Claude decides they fit, so a session can start, or be renamed
 `primary-<label>`, without reading the board. This hook makes it reliable in repositories
 that use the board (a board file exists, or CLAUDE.md / AGENTS.md has an "Agent coordination
-settings" section):
+settings" section), and needs no setup: when a session in a git repository is named `primary`
+or `primary-<label>`, it creates the board (from board-template.md, in a self-ignoring
+`.agents/` folder) if there is none.
 
 - SessionStart: adds a placeholder row for this session to an existing board (so a session
   shows up even before its first prompt), and a short note telling Claude to load the
@@ -143,6 +145,27 @@ def rename_row(board: Path, sid: str, before: str, title: str) -> bool:
     return edit_board(board, change)
 
 
+TEMPLATE = Path(__file__).resolve().parent.parent / "board-template.md"
+
+
+def create_board(board: Path) -> bool:
+    """Create the board from the template, in a folder that gitignores itself."""
+    if board.exists():
+        return False
+    board.parent.mkdir(parents=True, exist_ok=True)
+    ignore = board.parent / ".gitignore"
+    if not ignore.exists():
+        ignore.write_text("# The agent board is local to this machine; see the agent-board skill.\n*\n",
+                          encoding="utf-8")
+    try:
+        fd = os.open(str(board), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError:  # another session got there first
+        return False
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(TEMPLATE.read_text(encoding="utf-8"))
+    return True
+
+
 def state_file(sid: str, root: Path) -> Path:
     """Where this session's last seen name is kept: the plugin's data folder, or .agents/."""
     base = os.environ.get("CLAUDE_PLUGIN_DATA")
@@ -178,18 +201,25 @@ def main() -> None:
     event = data.get("hook_event_name") or ""
     cwd = data.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     root = main_checkout(cwd)
-    if root is None or not uses_board(root, Path(cwd)):
+    if root is None:
         return
     board = root / BOARD_REL
-    where = f"{board}" + ("" if board.exists() else " (not created yet)")
     sid = (data.get("session_id") or "").strip()
     title = (data.get("session_title") or "").strip()
+    created = False
+    if is_primary(title) or uses_board(root, Path(cwd)):
+        created = create_board(board)
+    if not board.exists():
+        return
+    where = f"{board}"
+    news = (f" The board didn't exist, so it was just created at {where} (its folder ignores "
+            f"itself in git): tell the user where it is." if created else "")
 
     if event == "SessionStart":
         added = False
         if sid:
             remember(sid, title, root)
-            if board.exists() and data.get("source") in ("startup", "resume", "fork", None):
+            if data.get("source") in ("startup", "resume", "fork", None):
                 added = add_row(board, sid, title, checkout_label(root, cwd))
         name = (f"This session's name is `{title}`." if title else
                 "This session has no name yet: ask the user for one, or use a temporary "
@@ -199,7 +229,7 @@ def main() -> None:
         text = (f"This repository coordinates agent sessions through the agent board at {where}, "
                 f"unless its Agent coordination settings name another board. Load the "
                 f"`agent-board` skill now and follow it before other work: read the board, add or "
-                f"refresh only your own row, and answer [open] Messages addressed to you. {name}{row}")
+                f"refresh only your own row, and answer [open] Messages addressed to you. {name}{row}{news}")
         if title and is_primary(title):
             text += (" The name makes this session the primary: follow the skill's Becoming "
                      "primary rule, and tell the user the board's full path.")
@@ -209,11 +239,11 @@ def main() -> None:
         if before is None:
             # No SessionStart seen for this session: the plugin was installed or reloaded
             # mid-session. Check the session in now, as SessionStart would have.
-            added = board.exists() and add_row(board, sid, title, checkout_label(root, cwd))
+            added = add_row(board, sid, title, checkout_label(root, cwd))
             text = (f"This repository coordinates agent sessions through the agent board at "
                     f"{where}. Load the `agent-board` skill and follow it before answering: read "
                     f"the board, add or refresh only your own row, and answer [open] Messages "
-                    f"addressed to you.")
+                    f"addressed to you.{news}")
             if added:
                 text += (f" A placeholder row for this session (marked `<!-- sid:{sid} -->`) is "
                          f"now on the board: fill in its name, task and areas.")
@@ -224,12 +254,11 @@ def main() -> None:
             return
         if before == title or not title:
             return
-        if board.exists():
-            rename_row(board, sid, before, title)
+        rename_row(board, sid, before, title)
         text = (f"The user renamed this session from `{before or '(no name)'}` to `{title}`. "
                 f"Load the `agent-board` skill if it isn't loaded, and before answering follow its "
                 f"Renames rule for the board at {where}: your row's board name has been changed "
-                f"to `{title}` where it was the old name; check it, and post a notice in Messages.")
+                f"to `{title}` where it was the old name; check it, and post a notice in Messages.{news}")
         if is_primary(title):
             text += (" The new name makes this session the primary: follow the Becoming primary "
                      "rule, and tell the user the board's full path.")

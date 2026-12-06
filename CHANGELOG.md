@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1 (2026-12-06)
+
+- No per-project setup: a session named `primary-<label>` creates the board on its first
+  message, in an `.agents/` folder that gitignores itself. The settings block is optional.
+- Sessions check in by themselves: a SessionStart hook adds a placeholder row for each new
+  session in a repository with a board and tells Claude to load the skill; after a `/rename`,
+  the next message puts the new name on the row and points Claude at the rename and primary
+  rules.
+- The primary tells you the board's full path when it creates the board or takes the role.
+- README: the install commands as two steps.
+
 ## 0.1.0 (2026-12-05)
 
 First public release: the `agent-board` skill, board template, SessionEnd hook, overlap check

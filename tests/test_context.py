@@ -41,17 +41,43 @@ class ContextHookTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as not_git:
             self.assertIsNone(self.hook(CONTEXT, "SessionStart", cwd=not_git, source="startup"))
 
-    def test_settings_section_without_board(self):
+    def test_settings_section_creates_board(self):
         (self.repo.root / "CLAUDE.md").write_text("## Agent coordination settings\n")
         text = self.hook(CONTEXT, "SessionStart", source="startup")
-        self.assertIn("(not created yet)", text)
-        self.assertIn("agent-board", text)
-        self.assertFalse((self.repo.root / ".agents" / "board.md").exists())
+        self.assertIn("just created", text)
+        self.assertTrue((self.repo.root / ".agents" / "board.md").exists())
+
+    def test_zero_setup_primary_then_second_session(self):
+        # Bob's run: no setup, /rename primary-homepage, then a message.
+        self.assertIsNone(self.hook(CONTEXT, "SessionStart", source="startup"))
+        text = self.hook(CONTEXT, "UserPromptSubmit", session_title="primary-homepage")
+        board = self.repo.root / ".agents" / "board.md"
+        self.assertIn(f"just created at {board.resolve()}", text)  # macOS: /var is /private/var
+        self.assertIn("Becoming primary", text)
+        self.assertIn("## Up for grabs", board.read_text())
+        self.assertEqual(self.board_rows()[0].split("<!--")[0], "| primary-homepage ")
+        # The board's folder keeps itself out of git.
+        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"],
+                                cwd=self.repo.root, capture_output=True, text=True).stdout
+        self.assertEqual(status.strip(), "")
+        # A second session started before the board existed checks in at its first prompt.
+        payload = {"hook_event_name": "UserPromptSubmit", "session_id": "s2",
+                   "session_title": "new-homepage", "cwd": str(self.repo.root)}
+        out = subprocess.run([sys.executable, "-I", str(CONTEXT)], input=json.dumps(payload),
+                             env=self.env, capture_output=True, text=True)
+        self.assertIn("placeholder row", out.stdout)
+        self.assertIn("| new-homepage <!-- sid:s2 -->", board.read_text())
+        self.assertNotIn("just created", out.stdout)
+
+    def test_other_names_never_create_a_board(self):
+        self.hook(CONTEXT, "SessionStart", source="startup", session_title="bug-fix")
+        self.hook(CONTEXT, "UserPromptSubmit", session_title="webpage-changes")
+        self.assertFalse((self.repo.root / ".agents").exists())
 
     def test_start_adds_one_placeholder_row(self):
         self.repo.board()
         text = self.hook(CONTEXT, "SessionStart", source="startup")
-        self.assertIn(str(self.repo.root / ".agents" / "board.md"), text)
+        self.assertIn(str((self.repo.root / ".agents" / "board.md").resolve()), text)
         self.assertIn("placeholder row", text)
         self.hook(CONTEXT, "SessionStart", source="resume")
         rows = self.board_rows()
