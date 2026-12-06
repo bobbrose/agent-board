@@ -303,7 +303,7 @@ coordinator's board name is `primary`; its row names the session to message.
   the user in that session.
 - Listing live sessions needs `ListAgents` in Claude Code. Without it, the primary goes by each
   row's Updated time and a Messages ping, and asks the user about rows that look stale.
-- The SessionEnd hook needs `python3` or `python` on the PATH.
+- The hooks need `python3` or `python` on the PATH.
 
 ## License
 
