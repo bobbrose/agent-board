@@ -82,21 +82,32 @@ Run these one at a time; Claude Code takes one slash command per message:
 1. `/plugin marketplace add bobbrose/agent-board`
 2. `/plugin install agent-board@agent-board`
 
-Then start a new session (or run `/reload-plugins`) so the hooks load. The plugin brings the
-skill, the demo command and three hooks:
+Then start a new session (or run `/reload-plugins`) so the hooks load. That's all the setup.
+To start coordinating in a repository:
+
+1. In a session there, `/rename primary-<label>` (for example `primary-homepage`).
+2. Send it any message, for example "take the primary role". The plugin creates the board at
+   `.agents/board.md` in the main checkout (the `.agents/` folder ignores itself in git), and
+   the session takes the primary role and tells you where the board is.
+3. Start other sessions as usual. Each one adds its row to the board when it starts; one
+   renamed later shows its new name after its next message.
+
+`/rename` on its own sends Claude nothing, so a session acts only once you message it.
+
+The plugin brings the skill, the demo command and three hooks:
 
 - **SessionStart:** in a repository with a board, adds a placeholder row for the new session and
   tells Claude to load the skill, so every session checks in without being asked.
 - **UserPromptSubmit:** after a `/rename`, puts the new name on the session's row at its next
-  prompt (`/rename` alone runs no hook) and reminds Claude of the rename and primary rules.
+  prompt and reminds Claude of the rename and primary rules. A session named `primary-…` in a
+  repository with no board creates it. Other names never create a board, so repositories you
+  don't coordinate are left alone.
 - **SessionEnd:** removes the session's row (below).
 
-Then, in each project:
-
-1. Gitignore `.agents/`. The first session creates the board from the template.
-2. Add the settings block below to `CLAUDE.md`, and fill in the values.
-3. Start a session and name it `primary-<label>`, then send it any message (for example "take
-   the primary role"). It creates the board if needed and tells you where it is.
+Optional: add the [settings block](#settings-block-for-claudemd--agentsmd) to `CLAUDE.md` to
+change the defaults (board location, worktree naming, busy check, ticket IDs for the overlap
+check, check interval). A repository with the block gets its board as soon as any session
+starts there.
 
 ### Codex, Gemini, Cursor and other agents
 
@@ -167,12 +178,15 @@ plugins/agent-board/
 tests/                                tests for the scripts (python3 -m unittest discover -s tests)
 ```
 
-Each project adds two things of its own:
+Each project gets:
 
-- **The board file**, by default `.agents/board.md` in the main checkout. It is gitignored and
-  shared by every worktree, because worktrees all resolve to the main checkout's copy.
-- **An "Agent coordination settings" section** in `CLAUDE.md` and `AGENTS.md` with the project's
-  values (below). Anything left out falls back to the skill's defaults.
+- **The board file**, by default `.agents/board.md` in the main checkout, created by the first
+  primary session. Its folder holds a `.gitignore` of `*`, so it stays out of git without
+  touching yours, and every worktree shares it, because worktrees all resolve to the main
+  checkout's copy.
+- **Optionally, an "Agent coordination settings" section** in `CLAUDE.md` and `AGENTS.md` with
+  the project's values (below). Anything left out falls back to the skill's defaults. Agents
+  other than Claude Code need it in `AGENTS.md` to find the skill.
 
 ## The board
 

@@ -31,10 +31,12 @@ default.
 | Board check interval (primary) | every 10 minutes |
 | Overlap check options | none: `scripts/board-overlaps.py` matches `Trello #N` and `#N`; add `--ref` for ticket IDs and `--ignore` for docs everyone appends to |
 
-If the board file doesn't exist yet, create it from `board-template.md` next to this file, and
-tell the user its full path, since it is gitignored and easy to miss.
+If the board file doesn't exist yet, create it from `board-template.md` next to this file, with
+a `.gitignore` of `*` in its folder so it stays out of git, and tell the user its full path,
+since it is easy to miss. No settings section is needed: without one, use the defaults.
 
-In Claude Code, the plugin's hooks help: at session start they add a placeholder row for the
+In Claude Code, the plugin's hooks help: a session named `primary` or `primary-<label>` creates
+the board if there is none; at session start they add a placeholder row for the
 session (task "just started, no task yet", with its `sid`) and remind you to load this skill;
 after a `/rename` they put the new name on your row at your next prompt. Fill in the row; the
 rules below still apply.
