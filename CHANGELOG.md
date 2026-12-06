@@ -1,12 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-06)
 
 - New boards are titled "🚦 Agent board" and link to the agent-board repository, so a board
   (or a screenshot of one) says what it is and where it comes from.
-
-## 0.1.1 (2026-12-06)
-
 - No per-project setup: a session named `primary-<label>` creates the board on its first
   message, in an `.agents/` folder that gitignores itself. The settings block is optional.
 - Sessions check in by themselves: a SessionStart hook adds a placeholder row for each new
