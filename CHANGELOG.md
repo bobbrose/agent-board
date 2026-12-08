@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Renames: a session's row carries only its new name; the old one goes in the Messages notice,
+  not in a "(was …)" label on the row.
+- Board tables: add a row directly under the last one. A blank line ends a Markdown table, so a
+  row after one shows as a table of its own.
+
 ## 0.1.1 (2026-12-06)
 
 - New boards are titled "🚦 Agent board" and link to the agent-board repository, so a board

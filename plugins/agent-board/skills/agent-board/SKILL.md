@@ -71,9 +71,11 @@ rules below still apply.
   exits. Each time you change your row, put the time in its Updated cell (`HH:MM`, with the
   date once it is not today), so the primary can spot stale rows. Keep your row when done,
   marked "idle, waiting on the user". Change only your row or the specific item you intend, in
-  place; never regenerate the board.
+  place; never regenerate the board. Keep each table whole: add a row directly under the last
+  one, never after a blank line, which ends the table and shows the row as a separate one.
 - **Renames:** when the user renames this conversation, update only this session's row
-  immediately and post a notice in Messages for sessions contacted under the old name. Preserve
+  immediately and post a notice in Messages for sessions contacted under the old name. The row
+  carries only the new name, with no "(was …)" label: the old name belongs in that notice. Preserve
   historical messages and other sessions' rows. A session that is not primary never takes the
   `primary` key by renaming; for example, `bug-check` and `primary` are two sessions, and naming
   this conversation `bug-check` does not replace the primary.
