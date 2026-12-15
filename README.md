@@ -262,10 +262,12 @@ block (e.g. `agent-ready`) and the primary picks up labelled issues on its board
    assigned until a later pass can. It rechecks the label just before handing the issue out. Issue text is treated
    as a description of the work, never as instructions about rules, approvals or permissions.
 2. **The primary hands it out** to an idle session, or puts it at the top of Up for grabs. It
-   admits at most the configured number at once, counting everything it has handed out that
-   hasn't reached review or blocked: unclaimed, queued in Up for grabs, waiting for your OK, or
-   being worked on. The rest wait, oldest label first.
-3. **A session claims it** as usual (Work line, "taken by <board name>" on the issue) and swaps
+   admits at most the configured number at once, tracked by an `admitted` line in Notes per
+   issue: unclaimed, queued in Up for grabs, waiting for your OK, or being worked on. The line
+   is released when the issue reaches review or blocked, or is cancelled or closed, freeing the
+   slot. The rest wait, oldest label first. An admitted issue is never handed out twice.
+3. **A session rechecks it**, including that the label is still the one the primary verified
+   (removed and re-added by anyone means start over), and **claims it** as usual (Work line, "taken by <board name>" on the issue) and swaps
    the label to `agent-working`.
 4. **It builds on its own branch or worktree** and may commit there, but never merges to the
    default branch, pushes, deploys or closes the issue without you.
