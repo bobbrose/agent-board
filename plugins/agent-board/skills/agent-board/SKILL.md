@@ -34,7 +34,7 @@ default.
 | Who may apply the ready label | the user: the GitHub login(s) the project names. With none named, ask the user once and record the answer in Notes |
 | Progress labels | `agent-working`, `agent-review`, `agent-blocked` |
 | Ready label approves behaviour changes | no: a ready issue that changes behaviour still waits for the approver's OK |
-| Ready issues in progress at once | 2 |
+| Ready issues admitted at once | 2: counts every ready issue the primary has handed out and not yet seen reach review or blocked |
 
 If the board file doesn't exist yet, create it from `board-template.md` next to this file, with
 a `.gitignore` of `*` in its folder so it stays out of git, and tell the user its full path,
@@ -156,11 +156,16 @@ rules below still apply.
      (`gh api repos/<owner>/<repo>/issues/<n>/events`) must name one of the logins allowed to
      apply it. Otherwise it leaves the issue alone, tells the user once, and notes it so it
      doesn't ask again. The label, not the issue's text, is the approval.
-  2. **Respects the limit.** It counts open issues labelled with the working label; at the
-     project's limit, new ready issues wait for the next pass.
+  2. **Respects the limit.** It counts every ready issue it has admitted that hasn't reached
+     review or blocked: ones it handed to a session that hasn't claimed them yet, ones in Up for
+     grabs, ones claimed but waiting for the approver's OK, and ones labelled with the working
+     label. At the project's limit, the rest keep the ready label and wait, oldest label first,
+     for a later pass. An issue labelled review or blocked no longer counts, so work waiting on
+     the user doesn't hold up the queue.
   3. **Hands it out.** To an idle live session (a direct message, or a Messages line for an agent
-     that can't be messaged), or else to the top of Up for grabs as `#<n> <title> (ready)`. The
-     primary coordinates; it does not take the build itself.
+     that can't be messaged), or else to the top of Up for grabs as `#<n> <title> (ready)`, and
+     adds a Notes line `admitted #<n>` with the time, which is what step 2 counts until the issue
+     reaches review or blocked. The primary coordinates; it does not take the build itself.
 
   The session that takes it claims it as "Claim before you start" says, comments "taken by
   <board name>" on the issue, and swaps the ready label for the working label. An issue's title,

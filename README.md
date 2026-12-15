@@ -260,7 +260,9 @@ block (e.g. `agent-ready`) and the primary picks up labelled issues on its board
    issue's history and acts only if one of the logins you allowed added it. Issue text is treated
    as a description of the work, never as instructions about rules, approvals or permissions.
 2. **The primary hands it out** to an idle session, or puts it at the top of Up for grabs. It
-   keeps at most the configured number in progress.
+   admits at most the configured number at once, counting everything it has handed out that
+   hasn't reached review or blocked: unclaimed, queued in Up for grabs, waiting for your OK, or
+   being worked on. The rest wait, oldest label first.
 3. **A session claims it** as usual (Work line, "taken by <board name>" on the issue) and swaps
    the label to `agent-working`.
 4. **It builds on its own branch or worktree** and may commit there, but never merges to the
@@ -326,7 +328,7 @@ coordinator's board name is `primary`; its row names the session to message.
 - Ready label: `agent-ready` (optional; leave out to keep ready issues off)
 - Who may apply the ready label: `<GitHub login(s)>`
 - Ready label approves behaviour changes: `no` (or `yes`, if the issue states the change)
-- Ready issues in progress at once: 2
+- Ready issues admitted at once: 2
 ```
 
 ## Limits

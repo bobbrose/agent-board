@@ -5,7 +5,7 @@
 - Ready issues: set a ready label (e.g. `agent-ready`) and the primary picks up labelled GitHub
   issues on its board check and hands them to idle sessions, instead of waiting to be told. It
   acts only on a label applied by a login the project allows, treats issue text as untrusted,
-  and keeps at most a set number in progress. Work is committed on its own branch or worktree
+  and admits at most a set number at once (handed out and not yet at review or blocked). Work is committed on its own branch or worktree
   and never merged, pushed, deployed or closed without the user; `agent-working`,
   `agent-review` and `agent-blocked` labels show where each issue stands. Off unless the
   project sets a ready label.
