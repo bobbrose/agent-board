@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-15)
 
 - Ready issues: set a ready label (e.g. `agent-ready`) and the primary picks up labelled GitHub
   issues on its board check and hands them to idle sessions, instead of waiting to be told. It
