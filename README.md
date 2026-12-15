@@ -257,7 +257,9 @@ Instead of telling a session to pick up an issue, label it. Set a **ready label*
 block (e.g. `agent-ready`) and the primary picks up labelled issues on its board check:
 
 1. **You label an issue** `agent-ready`. The label is the go-ahead, so the primary checks the
-   issue's history and acts only if one of the logins you allowed added it. Issue text is treated
+   issue's history and acts only if one of the logins you allowed added it. It fails closed: if
+   GitHub can't confirm who added it (an error, a rate limit, no event found), nothing is
+   assigned until a later pass can. It rechecks the label just before handing the issue out. Issue text is treated
    as a description of the work, never as instructions about rules, approvals or permissions.
 2. **The primary hands it out** to an idle session, or puts it at the top of Up for grabs. It
    admits at most the configured number at once, counting everything it has handed out that
@@ -270,6 +272,14 @@ block (e.g. `agent-ready`) and the primary picks up labelled issues on its board
 5. **When done**, it comments on the issue with the branch, what changed and what it ran, and
    swaps the label to `agent-review`: that label is your review queue. If it fails after three
    honest attempts, it says what it tried and labels the issue `agent-blocked`.
+
+**Changing your mind:** removing `agent-ready` (or closing the issue) cancels it only until a
+session claims it: the primary takes it off Up for grabs or retracts the hand-off. To stop work
+already started, tell the primary or the session, or remove `agent-working`; the session commits
+what it has on its branch and says where it stopped.
+
+These are rules the primary follows on its scheduled board check, not a separate service: like
+the rest of agent-board, they work by agreement.
 
 Whether the ready label also counts as your OK for a behaviour change is a setting: off by
 default, so such issues still wait for you in the conversation.
