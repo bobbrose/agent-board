@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Ready issues: set a ready label (e.g. `agent-ready`) and the primary picks up labelled GitHub
+  issues on its board check and hands them to idle sessions, instead of waiting to be told. It
+  acts only on a label applied by a login the project allows, treats issue text as untrusted,
+  and admits at most a set number at once (handed out and not yet at review or blocked). Work is committed on its own branch or worktree
+  and never merged, pushed, deployed or closed without the user; `agent-working`,
+  `agent-review` and `agent-blocked` labels show where each issue stands. Who applied the label is checked failing closed, and
+  rechecked before hand-out; removing the label cancels unclaimed work, and removing
+  `agent-working` stops started work at the primary's next check (verified, failing closed),
+  with sessions rechecking before each commit. Off unless the project sets a ready label.
 - Renames: a session's row carries only its new name; the old one goes in the Messages notice,
   not in a "(was …)" label on the row.
 - Board tables: add a row directly under the last one. A blank line ends a Markdown table, so a
