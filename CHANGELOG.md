@@ -9,7 +9,8 @@
   and never merged, pushed, deployed or closed without the user; `agent-working`,
   `agent-review` and `agent-blocked` labels show where each issue stands. Who applied the label is checked failing closed, and
   rechecked before hand-out; removing the label cancels unclaimed work, and removing
-  `agent-working` stops started work. Off unless the project sets a ready label.
+  `agent-working` stops started work at the primary's next check (verified, failing closed),
+  with sessions rechecking before each commit. Off unless the project sets a ready label.
 - Renames: a session's row carries only its new name; the old one goes in the Messages notice,
   not in a "(was …)" label on the row.
 - Board tables: add a row directly under the last one. A blank line ends a Markdown table, so a

@@ -145,7 +145,8 @@ rules below still apply.
   or CronCreate when the session becomes primary, again in each new primary session), the primary
   reads the board and the live sessions. It removes ended sessions as above and nudges live
   sessions whose rows are stale, misnamed or missing (a live session with no row is working
-  unclaimed). It hands out new ready issues (below), runs the overlap check, closes handled `[open]` lines to or from `primary`, and
+  unclaimed). It hands out new ready issues and checks admitted ones for cancellation (below), runs
+  the overlap check, closes handled `[open]` lines to or from `primary`, and
   keeps its own row's task current, not only its Tests cell. It tells the user only what needs
   them.
 - **Ready issues (primary):** when the project sets a ready label, the user can hand work to the
@@ -192,11 +193,25 @@ rules below still apply.
   that hasn't been claimed. On its next pass the primary takes a queued item off Up for grabs,
   and retracts one handed to a session that hasn't claimed it (a message, or a Messages line, and
   the `admitted` line released as cancelled); that session's recheck before claiming catches it
-  too. Once claimed, the ready label is gone, so removing it changes nothing: to stop started
-  work the user tells the primary or the session, or removes the working label (verified like
-  the ready label: an allowed login, failing closed). The session then stops, commits what it
-  has on its own branch, comments where it stopped, gives up its Work line and tells the
-  primary, which releases the `admitted` line as cancelled.
+  too. Once claimed, the ready label is gone, so removing it changes nothing. To stop started
+  work the user tells the primary or the session, or removes the working label:
+  1. **The primary detects it.** On every board check it reads each issue with an active
+     `admitted` line that has been claimed, and looks for the working label's removal.
+  2. **It verifies who removed it, failing closed.** The most recent `unlabeled` event for the
+     working label must name an allowed login. If it can't tell (the call fails, is
+     rate-limited, or finds no such event), it doesn't cancel: it tries again next pass and tells
+     the user if that still fails after three passes. A removal by anyone else isn't a stop: it
+     tells the user and leaves the work running.
+  3. **It tells the owning session to stop** (a direct message, or a Messages line). The session
+     stops, commits what it has on its own branch so nothing is lost, comments on the issue
+     where it stopped, gives up its Work line and tells the primary, which releases the
+     `admitted` line as cancelled.
+
+  This takes effect at the primary's next check, not at once. So a session working on a ready
+  issue also rechecks it before each significant action, above all before every commit, and
+  before running a long build or test or telling the primary it's done: if the issue is closed
+  or the working label is gone, it stops as in step 3 rather than carry on. A session that
+  can't check keeps its changes uncommitted until it can, and says so on its row.
 - **Ready work stays with the user:** work from a ready issue may be committed on its own branch
   or worktree, but is never merged to the default branch, pushed, deployed or closed without the
   user's OK. When it's done (tests named in the issue pass), the session comments on the issue

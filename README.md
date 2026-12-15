@@ -248,7 +248,7 @@ is, it takes over the `primary` row and records what the previous primary left i
 - **Board check**, on a schedule (default every 10 minutes; in Claude Code, `/loop` or a cron job
   the primary sets up): compares rows with the live sessions, clears rows of ended sessions after
   noting what they left, nudges stale or missing rows, hands out new
-  [ready issues](#ready-issues), runs `board-overlaps.py`, closes handled
+  [ready issues](#ready-issues) and checks admitted ones for cancellation, runs `board-overlaps.py`, closes handled
   messages, and tells the user only what needs them.
 
 ## Ready issues
@@ -277,8 +277,11 @@ block (e.g. `agent-ready`) and the primary picks up labelled issues on its board
 
 **Changing your mind:** removing `agent-ready` (or closing the issue) cancels it only until a
 session claims it: the primary takes it off Up for grabs or retracts the hand-off. To stop work
-already started, tell the primary or the session, or remove `agent-working`; the session commits
-what it has on its branch and says where it stopped.
+already started, tell the primary or the session, or remove `agent-working`. The primary picks up
+the removal on its next board check (not instantly), confirms an allowed login removed it
+(failing closed), and tells the session to stop. The session commits what it has on its branch,
+comments where it stopped and frees its slot. Sessions also recheck before each commit, so a
+removal is usually caught before more work lands.
 
 These are rules the primary follows on its scheduled board check, not a separate service: like
 the rest of agent-board, they work by agreement.
