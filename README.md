@@ -247,7 +247,8 @@ is, it takes over the `primary` row and records what the previous primary left i
   instructions.
 - **Board check**, on a schedule (default every 10 minutes; in Claude Code, `/loop` or a cron job
   the primary sets up): compares rows with the live sessions, clears rows of ended sessions after
-  noting what they left, nudges stale or missing rows, runs `board-overlaps.py`, closes handled
+  noting what they left, nudges stale or missing rows, hands out new
+  [ready issues](#ready-issues), runs `board-overlaps.py`, closes handled
   messages, and tells the user only what needs them.
 
 ## Ready issues
